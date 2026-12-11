@@ -6,7 +6,7 @@ I would like to clarify one very important aspect of ricing. We use custom theme
 
 ### Supported Distros
 
-The installer auto-detects your distribution and works on both **Arch Linux** and **Fedora KDE**.
+**Fedora KDE** only. For Arch Linux, use [xero-layan-git](https://github.com/xerolinux/xero-layan-git).
 
 ### Fedora Notes
 
@@ -14,11 +14,11 @@ Before running the installer on Fedora KDE, make sure the **RPM Fusion** reposit
 
 ### Installation
 
-To apply this rice on either **ArchLinux** or **Fedora** (Script will auto-detect), follow this :
+To apply this rice on **Fedora KDE**, run:
 
 ```bash
-git clone https://github.com/xerolinux/xero-layan-git
-cd xero-layan-git/ && ./install.sh
+git clone https://github.com/xerolinux/fedora-layan
+cd fedora-layan/ && ./install.sh
 ```
 
 ![XeroLayan](https://i.imgur.com/mEjZTmG.jpeg)
