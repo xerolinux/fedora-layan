@@ -20,14 +20,15 @@
 
 import QtQuick
 import QtQuick.Layouts
+import QtMultimedia
+import Qt5Compat.GraphicalEffects
 import org.kde.plasma.core as PlasmaCore
+import org.kde.plasma.components as PlasmaComponents
+import org.kde.plasma.extras as PlasmaExtras
+import org.kde.kirigami as Kirigami
 import org.kde.ksvg as KSvg
 import org.kde.plasma.plasma5support as P5Support
 import org.kde.plasma.plasmoid
-import Qt5Compat.GraphicalEffects
-import org.kde.plasma.extras as PlasmaExtras
-import org.kde.kirigami as Kirigami
-import org.kde.plasma.components as PlasmaComponents
 import "code/utils.js" as Utils
 import "code/enum.js" as Enum
 
@@ -36,15 +37,38 @@ WallpaperItem {
     anchors.fill: parent
     property bool isLoading: true
     property string videoUrls: main.configuration.VideoUrls
-    property var videosConfig: {
-        const videos = getVideos();
-        return randomMode ? Utils.shuffleArray(videos) : videos;
+    property list<var> videosConfig: []
+    property int longestLoadingTime: 0
+    property string longestLoadingVideo
+    readonly property int currentLoadingTime: player.player?.loadingTime ?? 0
+    onCurrentLoadingTimeChanged: {
+        if (currentLoadingTime > longestLoadingTime) {
+            longestLoadingTime = currentLoadingTime;
+            longestLoadingVideo = currentSource.filename;
+        }
     }
+    property int videosCount: videosConfig.length || 0
+    property bool hasVideos: videosCount > 0
+    property bool videoUpdatePending: false
     property int currentVideoIndex: 0
+    property string lastSelectedVideo: ""
     property bool resumeLastVideo: main.configuration.ResumeLastVideo
+    property alias dayNightPhase: dayNightCycleController.currentPhase
+    property bool dayNightPhaseHasChanged: false
     property var currentSource: {
-        if (resumeLastVideo && main.configuration.LastVideo !== "") {
-            return Utils.getVideoByFile(main.configuration.LastVideo, videosConfig);
+        if (dayNightPhaseHasChanged) {
+            let video = Utils.createVideo();
+            if (isLoading) {
+                return video;
+            }
+            if (resumeLastVideo) {
+                video = Utils.getLastVideo(dayNightCycleEnabled, dayNightPhase, main.configuration, videosConfig);
+            }
+            if (!video.filename) {
+                video = Utils.getVideoByFile(lastSelectedVideo, videosConfig);
+            }
+            // fall back to the first video of the new list
+            return video.filename ? video : Utils.getVideoByIndex(0, videosConfig);
         }
         return Utils.getVideoByIndex(currentVideoIndex, videosConfig);
     }
@@ -60,27 +84,27 @@ WallpaperItem {
             return false;
         }
 
-        let play = false;
+        let pause = false;
         switch (main.configuration.PauseMode) {
         case Enum.PauseMode.MaximizedOrFullScreen:
-            play = !windowModel.maximizedExists;
+            pause = windowModel.maximizedExists || windowModel.fullscreenExists;
             break;
         case Enum.PauseMode.ActiveWindowPresent:
-            play = !windowModel.activeExists;
+            pause = windowModel.activeExists;
             break;
         case Enum.PauseMode.WindowVisible:
-            play = !windowModel.visibleExists;
+            pause = windowModel.visibleExists;
             break;
         case Enum.PauseMode.Never:
-            play = true;
+            pause = false;
         }
-        return play;
+        return !pause;
     }
     property bool playing: {
-        return ((shouldPlay && !batteryPausesVideo && !screenLocked && !screenIsOff && !effectPauseVideo && isCurrentActivity) || effectPlayVideo) && videosConfig.length !== 0;
+        return ((shouldPlay && !batteryPausesVideo && !screenLocked && !screenIsOff && !effectPauseVideo && isCurrentActivity) || effectPlayVideo) && hasVideos;
     }
     property bool shouldBlur: {
-        if (videosConfig.length == 0) {
+        if (!hasVideos) {
             return false;
         }
         let blur = false;
@@ -147,6 +171,7 @@ WallpaperItem {
     property int changeWallpaperTimerSeconds: main.configuration.ChangeWallpaperTimerSeconds
     property int changeWallpaperTimerMinutes: main.configuration.ChangeWallpaperTimerMinutes
     property int changeWallpaperTimerHours: main.configuration.ChangeWallpaperTimerHours
+    property bool dayNightCycleEnabled: main.configuration.DayNightCycleMode !== Enum.DayNightCycleMode.Disabled
     property bool muteAudio: {
         if (muteOverride === Enum.MuteOverride.Mute) {
             return true;
@@ -202,30 +227,6 @@ WallpaperItem {
         return r;
     }
 
-    function getVideos() {
-        return Utils.parseCompat(videoUrls).filter(video => video.enabled);
-    }
-
-    onPlayingChanged: {
-        playing && !isLoading ? main.play() : main.pause();
-    }
-    onVideoUrlsChanged: {
-        if (isLoading)
-            return;
-        videosConfig = getVideos();
-        const wasPlaying = player.player.playing;
-        // console.error(videoUrls);
-        if (videosConfig.length == 0) {
-            main.stop();
-            main.currentSource.filename = "";
-        } else if (videosConfig.length == 1) {
-            player.next(true, true);
-            if (!wasPlaying) {
-                main.pause();
-            }
-        }
-    }
-
     property QtObject pmSource: P5Support.DataSource {
         id: pmSource
         engine: "powermanagement"
@@ -250,6 +251,7 @@ WallpaperItem {
     TasksModel {
         id: windowModel
         screenGeometry: main.parent?.screenGeometry ?? null
+        filterByScreen: main.configuration.CheckWindowsActiveScreen
     }
 
     ScreenModel {
@@ -267,49 +269,99 @@ WallpaperItem {
         }
     }
 
-    function nextVideo() {
-        printLog("- Video ended " + currentVideoIndex + ": " + currentSource.filename);
-        currentVideoIndex = (currentVideoIndex + 1) % videosConfig.length;
-        if (randomMode && currentVideoIndex === 0) {
-            const shuffledVideos = Utils.shuffleArray(videosConfig);
-            currentSource = shuffledVideos[currentVideoIndex];
-        } else {
-            currentSource = videosConfig[currentVideoIndex];
+    DayNightCycleController {
+        id: dayNightCycleController
+        mode: main.configuration.DayNightCycleMode
+        sunriseTime: main.configuration.DayNightCycleSunriseTime
+        sunsetTime: main.configuration.DayNightCycleSunsetTime
+        transitionDuration: main.configuration.DayNightCycleTransitionDuration
+        onCurrentPhaseChanged: {
+            main.dayNightPhaseHasChanged = true;
         }
+        darkLightScheduleState: main.configuration.DarkLightScheduleState
+        onDarkLightScheduleStateChanged: {
+            if (main.configuration.DarkLightScheduleState != dayNightCycleController.darkLightScheduleState) {
+                main.configuration.DarkLightScheduleState = dayNightCycleController.darkLightScheduleState;
+                main.configuration.writeConfig();
+            }
+        }
+    }
+
+    function setNextSource() {
+        printLog("- Prev " + currentVideoIndex + ": " + currentSource.filename);
+        currentVideoIndex = (currentVideoIndex + 1) % videosCount;
         printLog("- Next " + currentVideoIndex + ": " + currentSource.filename);
+    }
+
+    function skipNext() {
+        player.player.ending = true;
+        setNextSource();
+    }
+
+    function nextVideo(forceSwitch) {
+        if (main.changeWallpaperMode !== Enum.ChangeWallpaperMode.Slideshow || currentSource.loop || main.videosConfig.length === 1) {
+            player.player.ending = true;
+            player.loadVideo();
+        } else {
+            setNextSource();
+        }
+    }
+    // qmlformat off
+    property int changeWallpaperTimerMs: {
+        return ((main.changeWallpaperTimerHours * 60 * 60)
+        + (main.changeWallpaperTimerMinutes * 60)
+        + main.changeWallpaperTimerSeconds) * 1000
+    }
+    // qmlformat on
+
+    PausableTimer {
+        id: changeTimer
+        running: main.changeWallpaperMode === Enum.ChangeWallpaperMode.OnATimer && player.player.playing && !main.currentSource.loop
+        interval: main.changeWallpaperTimerMs
+        repeat: true
+        useNewIntervalImmediately: true
+        onTriggered: {
+            printLog("Timer triggered, changing wallpaper");
+            main.skipNext();
+        }
+        onIntervalChanged: {
+            printLog("Timer changed:", interval);
+        }
     }
 
     Rectangle {
         id: background
         anchors.fill: parent
-        color: videosConfig.length == 0 ? Kirigami.Theme.backgroundColor : main.configuration.BackgroundColor
+        color: !main.hasVideos ? Kirigami.Theme.backgroundColor : main.configuration.BackgroundColor
 
         FadePlayer {
             id: player
             anchors.fill: parent
             muted: main.muteAudio
+            disableAudioOutput: main.configuration.MuteMode === Enum.MuteMode.Always
             lastVideoPosition: main.configuration.LastVideoPosition
-            visible: main.videosConfig.length !== 0
+            visible: videosCount !== 0
             onSetNextSource: {
+                printLog("main.player.onSetNextSource");
                 main.nextVideo();
             }
             crossfadeEnabled: main.crossfadeEnabled
-            multipleVideos: main.videosConfig.length > 1
+            multipleVideos: videosCount > 1
             targetCrossfadeDuration: main.configuration.CrossfadeDuration
             debugEnabled: main.debugEnabled
             changeWallpaperMode: main.changeWallpaperMode
-            changeWallpaperTimerSeconds: main.changeWallpaperTimerSeconds
-            changeWallpaperTimerMinutes: main.changeWallpaperTimerMinutes
-            changeWallpaperTimerHours: main.changeWallpaperTimerHours
             fillMode: main.configuration.FillMode
             fillBlur: main.configuration.FillBlur && !main.batteryDisablesBlur
             fillBlurRadius: main.configuration.FillBlurRadius
-            volume: main.volume
-            playbackRate: main.playbackRate
+            globalVolume: main.volume
+            globalPlaybackRate: main.playbackRate
             useAlternativePlaybackRate: main.useAlternativePlaybackRate
             alternativePlaybackRateGlobal: main.configuration.AlternativePlaybackRate
             resumeLastVideo: main.configuration.ResumeLastVideo
             audioOutputDevice: main.configuration.AudioOutputDevice
+            shouldPlay: main.playing
+            audioFadeInOutDuration: main.configuration.AudioFadeInOutDuration * 1000
+            loadAheadTime: main.configuration.LoadAheadTime
         }
     }
     FastBlur {
@@ -326,113 +378,96 @@ WallpaperItem {
     }
 
     PlasmaExtras.PlaceholderMessage {
-        visible: main.videosConfig.length == 0
+        visible: !main.hasVideos
         anchors.centerIn: parent
         width: parent.width - Kirigami.Units.gridUnit * 2
         iconName: "video-symbolic"
         text: i18nd("plasma_wallpaper_luisbocanegra.smart.video.wallpaper.reborn", "No video source \n" + main.videoUrls)
     }
 
-    Item {
-        visible: main.debugEnabled
-        implicitWidth: debugArea.implicitWidth + debugArea.anchors.leftMargin + debugArea.anchors.rightMargin
-        implicitHeight: debugArea.implicitHeight + debugArea.anchors.topMargin + debugArea.anchors.bottomMargin
-        x: 40
-        y: 100
-        KSvg.FrameSvgItem {
-            id: frameSvg
-            imagePath: "widgets/background"
-            anchors.fill: parent
-        }
-        ColumnLayout {
-            id: debugArea
-            anchors {
-                fill: parent
-                leftMargin: frameSvg.fixedMargins.left
-                rightMargin: frameSvg.fixedMargins.right
-                topMargin: frameSvg.fixedMargins.top
-                bottomMargin: frameSvg.fixedMargins.bottom
+    Component {
+        id: debugOverlay
+        Item {
+            implicitWidth: debugArea.implicitWidth + debugArea.anchors.leftMargin + debugArea.anchors.rightMargin
+            implicitHeight: debugArea.implicitHeight + debugArea.anchors.topMargin + debugArea.anchors.bottomMargin
+            x: 40
+            y: 100
+            KSvg.FrameSvgItem {
+                id: frameSvg
+                imagePath: "widgets/background"
+                anchors.fill: parent
             }
-            PlasmaComponents.Label {
-                Layout.margins: Kirigami.Units.largeSpacing
-                text: {
-                    let text = `filename: ${main.currentSource.filename}\n`;
-                    text += `loops: ${main.currentSource.loop ?? false}\n`;
-                    text += `currentVideoIndex: ${main.currentVideoIndex}\n`;
-                    text += `changeWallpaperMode: ${main.changeWallpaperMode}\n`;
-                    text += `crossfade: ${main.crossfadeEnabled}\n`;
-                    text += `crossfadeDuration: ${player.crossfadeDuration} ${player.crossfadeMinDurationLast} ${player.crossfadeMinDurationCurrent}\n`;
-                    text += `multipleVideos: ${player.multipleVideos}\n`;
-                    text += `player: ${player.player.objectName}\n`;
-                    text += `mediaStatus: ${player.player.mediaStatus}\n`;
-                    text += `player1 playing: ${player.player1.playing}\n`;
-                    text += `player2 playing: ${player.player2.playing}\n`;
-                    text += `position: ${player.player.position}\n`;
-                    text += `duration: ${player.player.duration}\n`;
-                    text += `resumeLastVideo: ${player.resumeLastVideo}\n`;
-                    text += `screenOffPausesVideo: ${main.screenOffPausesVideo} off ${main.screenIsOff}\n`;
-                    text += `pauseBattery: below ${main.pauseBatteryLevel}% ${main.pauseBattery}\n`;
-                    text += `playing: ${main.playing}\n`;
-                    text += `inLockScreen: ${main.lockScreenMode}\n`;
-                    text += `screenLocked: ${main.screenLocked}\n`;
-                    text += `showBlur: ${main.showBlur}\n`;
-                    text += `id: ${Plasmoid.id}\n`;
-                    text += `Audio Device: ${player.player1.currentAudioDevice}`;
-                    return text;
+            ColumnLayout {
+                id: debugArea
+                anchors {
+                    fill: parent
+                    leftMargin: frameSvg.fixedMargins.left
+                    rightMargin: frameSvg.fixedMargins.right
+                    topMargin: frameSvg.fixedMargins.top
+                    bottomMargin: frameSvg.fixedMargins.bottom
+                }
+                PlasmaComponents.Label {
+                    Layout.margins: Kirigami.Units.largeSpacing
+                    text: {
+                        let text = `player.filename: ${player.player.playerSource.filename}\n`;
+                        text += `main.currentSource.filename: ${main.currentSource.filename}\n`;
+                        text += `videos:\n${main.videosConfig.map(v => {
+                            const filenameParts = v.filename.split("/");
+                            return filenameParts[filenameParts.length - 1];
+                        }).join("\n")}\n`;
+                        text += `last: ${main.configuration.LastVideo}\n`;
+                        text += `lastSunrise: ${main.configuration.LastVideoSunrise}\n`;
+                        text += `lastDay: ${main.configuration.LastVideoDay}\n`;
+                        text += `lastSunset: ${main.configuration.LastVideoSunset}\n`;
+                        text += `lastNight: ${main.configuration.LastVideoNight}\n`;
+                        text += `source.loop: ${main.currentSource.loop ?? false}\n`;
+                        text += `player.loops: ${player.loops === MediaPlayer.Infinite}\n`;
+                        text += `player.depth: ${player.depth}\n`;
+                        text += `currentVideoIndex: ${main.currentVideoIndex}\n`;
+                        text += `changeWallpaperMode: ${["Never", "Slideshow", `OnATimer time: ${changeTimer.interval}`][main.changeWallpaperMode]}\n`;
+                        text += `crossfade: ${player.player.crossfadeEnabled}\n`;
+                        text += `crossfadeDuration: ${player.targetCrossfadeDuration} current: ${player.player.crossfadeDuration}\n`;
+                        text += `loadAheadTime: ${player.player.loadAheadTime}\n`;
+                        text += `multipleVideos: ${player.multipleVideos}\n`;
+                        text += `mediaStatus: ${["NoMedia", "LoadingMedia", "LoadedMedia", "StalledMedia", "BufferingMedia", "BufferedMedia", "EndOfMedia", "InvalidMedia"][player.player.mediaStatus]}\n`;
+                        text += `shouldPlay: ${main.shouldPlay}\n`;
+                        text += `playing: ${player.player.playing}\n`;
+                        text += `position: ${player.player.position}\n`;
+                        text += `duration: ${player.player.duration}\n`;
+                        text += `playbackRate: ${player.player.playbackRate.toFixed(2)}\n`;
+                        text += `useAlternativePlaybackRate: ${player.useAlternativePlaybackRate}\n`;
+                        text += `resumeLastVideo: ${player.resumeLastVideo}\n`;
+                        text += `screenOffPausesVideo: ${main.screenOffPausesVideo} off ${main.screenIsOff}\n`;
+                        text += `pauseBattery: below ${main.pauseBatteryLevel}% ${main.pauseBattery}\n`;
+                        text += `inLockScreen: ${main.lockScreenMode}\n`;
+                        text += `screenLocked: ${main.screenLocked}\n`;
+                        text += `showBlur: ${main.showBlur}\n`;
+                        text += `dayNightPhase: ${main.dayNightPhase} (${["night", "sunrise", "day", "sunset", "unknown"][main.dayNightPhase]})\n`;
+                        text += `dayNightCycleMode: ${["disabled", "dayNightCycle", "time", "plasmaStyle", "alwaysDay", "alwaysNight"][main.configuration.DayNightCycleMode]}\n`;
+                        text += `id: ${Plasmoid.id}\n`;
+                        text += `volume: ${player.player.volume.toFixed(2)}\n`;
+                        text += `audioFadeInOutDuration: ${player.player.audioFadeInOutDuration}\n`;
+                        text += `currentAudioDevice: ${player.player.currentAudioDevice}\n`;
+                        text += `loadingTime: current ${main.currentLoadingTime} longest ${main.longestLoadingTime}\n`;
+                        text += `longestLoadingVideo: ${main.longestLoadingVideo}`;
+                        return text;
+                    }
                 }
             }
         }
     }
-
-    function play() {
-        pauseTimer.stop();
-        playTimer.start();
-    }
-    function pause() {
-        if (playing)
-            return;
-        playTimer.stop();
-        pauseTimer.start();
-    }
-    function stop() {
-        player.stop();
-    }
-
-    function updateState() {
-        if (playing) {
-            main.pause();
-            main.play();
-        } else {
-            main.play();
-            main.pause();
-        }
-    }
-
-    Timer {
-        id: pauseTimer
-        interval: showBlur ? blurAnimationDuration : 10
-        onTriggered: {
-            player.pause();
-        }
-    }
-
-    // Fixes video playing between active window changes
-    Timer {
-        id: playTimer
-        interval: 10
-        onTriggered: {
-            player.play();
-        }
+    Loader {
+        sourceComponent: debugOverlay
+        active: main.debugEnabled
     }
 
     Timer {
         id: startTimer
         interval: 100
         onTriggered: {
-            isLoading = false;
-            if (debugEnabled)
+            main.isLoading = false;
+            if (main.debugEnabled)
                 Utils.dumpProps(main.configuration);
-            updateState();
         }
     }
 
@@ -442,23 +477,101 @@ WallpaperItem {
         }
     }
 
-    Timer {
-        id: debugTimer
-        running: debugEnabled
-        repeat: true
-        interval: 2000
-        onTriggered: {
-            printLog("------------------------");
-            printLog("Videos: '" + JSON.stringify(videosConfig) + "'");
-            printLog("Pause Battery: " + pauseBatteryLevel + "% " + pauseBattery);
-            printLog("Pause Screen Off: " + screenOffPausesVideo + " Off: " + screenIsOff);
-            printLog("Windows: " + main.shouldPlay + " Blur: " + main.showBlur);
-            printLog("Video playing: " + playing + " Blur: " + showBlur);
+    function saveLastSource(filename, dayNightPhase) {
+        if (filename === "") {
+            return;
         }
+
+        main.configuration.LastVideo = filename;
+        if (dayNightCycleEnabled) {
+            switch (dayNightPhase) {
+            case Enum.DayNightPhase.Day:
+                main.configuration.LastVideoDay = filename;
+                break;
+            case Enum.DayNightPhase.Night:
+                main.configuration.LastVideoNight = filename;
+                break;
+            case Enum.DayNightPhase.Sunrise:
+                main.configuration.LastVideoSunrise = filename;
+                break;
+            case Enum.DayNightPhase.Sunset:
+                main.configuration.LastVideoSunset = filename;
+                break;
+            }
+        }
+    }
+
+    function logPauseBattery() {
+        printLog("Pause Battery: " + pauseBatteryLevel + "% " + pauseBattery);
+    }
+
+    function logPauseScreenOff() {
+        printLog("Pause Screen Off: " + screenOffPausesVideo + " Off: " + screenIsOff);
+    }
+
+    function logShouldPlay() {
+        printLog("Should Play: " + main.shouldPlay);
+    }
+
+    onPauseBatteryChanged: logPauseBattery()
+    onPauseBatteryLevelChanged: logPauseBattery()
+    onScreenOffPausesVideoChanged: logPauseScreenOff()
+    onScreenIsOffChanged: logPauseScreenOff()
+    onVideosConfigChanged: {
+        if (isLoading) {
+            return;
+        }
+        if (!dayNightPhaseHasChanged && Utils.getVideoByFile(currentSource.filename, videosConfig).filename === "") {
+            printLog("main.videosConfig changed, currentSource no longer exists, skipping to next video");
+            main.skipNext();
+        }
+        printLog("Videos: '" + JSON.stringify(videosConfig) + "'");
+    }
+    onShouldPlayChanged: logShouldPlay()
+    onPlayingChanged: printLog("Video playing: " + playing)
+    onShowBlurChanged: printLog("Blur: " + showBlur)
+    onCurrentSourceChanged: {
+        Qt.callLater(() => {
+            const filename = main.currentSource.filename;
+            if (!filename) {
+                return;
+            }
+            // reset index for the current set of videos
+            const index = Utils.getVideoIndex(filename, main.videosConfig);
+            if (index !== -1) {
+                main.currentVideoIndex = index;
+            }
+            main.lastSelectedVideo = filename;
+            dayNightPhaseHasChanged = false;
+            main.saveLastSource(filename, main.dayNightPhase);
+        });
+    }
+    function updateVideosConfig() {
+        const videos = Utils.getVideos(dayNightCycleEnabled, dayNightPhase, videoUrls);
+        if (randomMode) {
+            Utils.shuffleArray(videos);
+        }
+        videosConfig = videos;
+    }
+
+    onDayNightCycleEnabledChanged: {
+        Qt.callLater(updateVideosConfig);
+    }
+    onDayNightPhaseChanged: {
+        Qt.callLater(updateVideosConfig);
+        printLog("DayNight phase changed: " + dayNightPhase);
+    }
+    onVideoUrlsChanged: {
+        Qt.callLater(updateVideosConfig);
+    }
+    onRandomModeChanged: {
+        Qt.callLater(updateVideosConfig);
+        printLog("Random mode changed: " + main.randomMode);
     }
 
     Component.onCompleted: {
         startTimer.start();
+        Qt.callLater(updateVideosConfig);
         Qt.callLater(() => {
             player.currentSource = Qt.binding(() => {
                 return main.currentSource;
@@ -466,19 +579,18 @@ WallpaperItem {
         });
     }
 
-    function save() {
-        // Save last video and position to resume from it on next login/lock
-        main.configuration.LastVideo = main.currentSource.filename;
-        main.configuration.LastVideoPosition = player.lastVideoPosition;
-        main.configuration.writeConfig();
-        printLog("Bye!");
-    }
-
     Connections {
         target: Qt.application
         function onAboutToQuit() {
-            main.save();
+            main.configuration.LastVideoPosition = player.player.position;
+            main.configuration.writeConfig();
+            printLog("About to quit. Last video position saved:", main.configuration.LastVideoPosition);
         }
+    }
+    Component.onDestruction: {
+        main.configuration.LastVideoPosition = player.player.position;
+        main.configuration.writeConfig();
+        printLog("Component on destruction. Last video position saved:", main.configuration.LastVideoPosition);
     }
     Item {
         onWindowChanged: window => {
@@ -498,7 +610,7 @@ WallpaperItem {
             text: i18nd("plasma_wallpaper_luisbocanegra.smart.video.wallpaper.reborn", "Next Video")
             icon.name: "media-skip-forward"
             onTriggered: {
-                player.next(true, true);
+                main.skipNext();
             }
             visible: player.multipleVideos
         },
@@ -526,6 +638,7 @@ WallpaperItem {
             }
         },
         PlasmaCore.Action {
+            visible: main.configuration.MuteMode !== Enum.MuteMode.Always
             text: {
                 if (main.muteOverride === Enum.MuteOverride.Default) {
                     return main.muteAudio ? i18nd("plasma_wallpaper_luisbocanegra.smart.video.wallpaper.reborn", "Unmute") : i18nd("plasma_wallpaper_luisbocanegra.smart.video.wallpaper.reborn", "Mute");

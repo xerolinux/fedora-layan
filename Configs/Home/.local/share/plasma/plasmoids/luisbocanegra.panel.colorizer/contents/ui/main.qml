@@ -7,6 +7,7 @@ import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.plasmoid
 import org.kde.taskmanager as TaskManager
 import org.kde.notification
+import org.kde.draganddrop as DragDrop
 
 import "code/utils.js" as Utils
 import "code/globals.js" as Globals
@@ -53,7 +54,7 @@ PlasmoidItem {
     property bool fillAreaOnDeFloat: main.isEnabled ? cfg.nativePanel.fillAreaOnDeFloat : false
     property bool isEnabled: Plasmoid.configuration.isEnabled
     property bool wasEnabled: true
-    property bool nativePanelBackgroundEnabled: (isEnabled ? cfg.nativePanel.background.enabled : true) || doPanelClickFix
+    property bool nativePanelBackgroundEnabled: (isEnabled ? cfg.nativePanel.background.enabled : true) || (doPanelClickFix && main.plasmaVersion.isLowerThan("6.9.0"))
     property real nativePanelBackgroundOpacity: isEnabled ? cfg.nativePanel.background.opacity : 1.0
     property bool nativePanelBackgroundShadowEnabled: isEnabled ? cfg.nativePanel.background.shadow : true
     property bool configureFromAllWidgets: Plasmoid.configuration.configureFromAllWidgets
@@ -97,7 +98,6 @@ PlasmoidItem {
     property var hiddenTracker: new Set()
 
     property bool doPanelClickFix: false
-    property bool doPanelLengthFix: false
 
     property var cfg: {
         let globalSettings;
@@ -109,13 +109,15 @@ PlasmoidItem {
         }
 
         Utils.fixGlobalSettingsV3(globalSettings);
-        const config = Utils.mergeConfigs(Globals.defaultConfig, globalSettings);
-        const configStr = JSON.stringify(config);
+        return Utils.mergeConfigs(Globals.defaultConfig, globalSettings);
+    }
+    onCfgChanged: Qt.callLater(main.saveMigratedSettings)
+    function saveMigratedSettings() {
+        const configStr = JSON.stringify(cfg);
         if (Plasmoid.configuration.globalSettings !== configStr) {
             Plasmoid.configuration.globalSettings = configStr;
             Plasmoid.configuration.writeConfig();
         }
-        return config;
     }
     property var presetAutoloading: {
         try {
@@ -156,14 +158,21 @@ PlasmoidItem {
     property var widgetSettings: cfg.widgets
     property var trayWidgetSettings: cfg.trayWidgets
     property var stockPanelSettings: cfg.stockPanelSettings
+
     property var widgetsSpacing: {
+        let spacing;
         if (islandWidgetTypes.length) {
-            return Utils.makeEven(widgetSettings?.normal?.spacing ?? 4);
+            spacing = Utils.makeEven(widgetSettings?.normal?.spacing ?? 4);
         } else {
-            return widgetSettings?.normal?.spacing ?? 4;
+            spacing = widgetSettings?.normal?.spacing ?? 4;
         }
+        // on Plasma 6.8.2 and older the panel will freeze when dragging widgets
+        // if the spacing is set to 0
+        // https://bugs.kde.org/show_bug.cgi?id=528228
+        return (panelContainsDrag || editMode) ? Math.max(1, spacing) : spacing;
     }
 
+    property bool panelContainsDrag: false
     property var islandWidgetTypes: []
     property var widgetTypes: []
     property var forceRecolorList: Utils.clearOldWidgetConfig(forceForegroundColor?.widgets ?? [])
@@ -245,15 +254,27 @@ PlasmoidItem {
         }
     }
 
+    function updateScreenEdgeMargin() {
+        if (!panelView || !panelColorizer || !isWayland)
+            return;
+        const offset = cfg.nativePanel.screenEdgeMargin ?? 0;
+        if (!isEnabled || offset === 0) {
+            panelColorizer.clearScreenEdgeMargin();
+            return;
+        }
+        panelColorizer.setScreenEdgeMargin(panelView, offset);
+    }
+
+    // TODO: try to decouple scripting, edge margin and visibility
     function applyStockPanelSettings() {
         let script = Utils.setPanelModeScript(Plasmoid.containment.id, stockPanelSettings);
         dbusEvaluateScript.arguments = [script.toString().replace(/\n/g, ' ').trim()];
-        dbusEvaluateScript.call(() => {
-            Utils.delay(250, () => {
-                reconfigure();
-            }, main);
-        });
-        updatePanelVisibility();
+        dbusEvaluateScript.call();
+        updateScreenEdgeMargin();
+        // HACK: in some cases the panel does not hide on startup
+        // setting visibility in the next event loop iteration makes it work
+        // https://github.com/luisbocanegra/plasma-panel-colorizer/issues/609
+        Qt.callLater(updatePanelVisibility);
     }
 
     function updatePanelVisibility() {
@@ -274,16 +295,28 @@ PlasmoidItem {
         panelView.visible = true;
     }
 
-    readonly property var stockPanelSettingsDeps: ({
-            stockPanelSettings,
-            isEnabled,
-            editMode,
-            hideWhenNoWidgetsAreVisible: main.cfg.nativePanel.hideWhenNoWidgetsAreVisible ?? false,
-            hasVisibleWidgets: widgetTypes.some(w => !w.hidden)
-        })
+    // qmlformat off
+    readonly property string stockPanelSettingsDeps: JSON.stringify([
+        stockPanelSettings,
+        isEnabled,
+        editMode,
+        main.cfg.nativePanel.hideWhenNoWidgetsAreVisible ?? false,
+        main.cfg.nativePanel.screenEdgeMargin ?? 0,
+        widgetTypes.some(w => !w.hidden)
+    ]);
+    // qmlformat on
 
     onStockPanelSettingsDepsChanged: Qt.callLater(applyStockPanelSettings)
-    onIsEnabledChanged: Qt.callLater(applyStockPanelSettings)
+    onPanelViewChanged: {
+        if (!panelView)
+            return;
+        Qt.callLater(() => {
+            Qt.callLater(() => {
+                updateScreenEdgeMargin();
+                updatePanelVisibility();
+            });
+        });
+    }
 
     onForceRecolorCountChanged: {
         // console.error("onForceRecolorCountChanged ->", forceRecolorCount)
@@ -301,12 +334,12 @@ PlasmoidItem {
     }
 
     onPanelWidthChanged: {
-        runPanelClickFix();
+        Qt.callLater(runPanelClickFix);
         updateMasks();
     }
 
     onPanelHeightChanged: {
-        runPanelClickFix();
+        Qt.callLater(runPanelClickFix);
         updateMasks();
     }
 
@@ -316,9 +349,6 @@ PlasmoidItem {
         if ((main.floatingness === 1 || main.floatingness === 0) && !editMode) {
             Utils.delay(10, () => {
                 updateMasks();
-            // TODO this forces hidden panels to be always visible and is unclear
-            // if it actually helps
-            // activatePlasmoidCycle();
             }, main);
         }
     }
@@ -341,6 +371,36 @@ PlasmoidItem {
             candidate = candidate.parent;
         }
         return null;
+    }
+
+    property var dropArea: {
+        let candidate = panelLayout;
+        while (candidate) {
+            if (candidate instanceof DragDrop.DropArea) {
+                return candidate;
+            }
+            candidate = candidate.parent;
+        }
+    }
+
+    Timer {
+        id: containsDragTimer
+        interval: 1000
+        onTriggered: main.panelContainsDrag = false
+    }
+
+    Connections {
+        target: main.dropArea
+        enabled: main.plasmaVersion.isLowerThan("6.8.3")
+        ignoreUnknownSignals: true
+        function onContainsDragChanged() {
+            if (main.dropArea.containsDrag) {
+                containsDragTimer.stop();
+                main.panelContainsDrag = main.dropArea.containsDrag;
+            } else {
+                containsDragTimer.start();
+            }
+        }
     }
 
     property Item panelLayoutContainer: {
@@ -402,20 +462,16 @@ PlasmoidItem {
         when: (!main.nativePanelBackgroundShadowEnabled && main.panelView !== null)
     }
 
-    // The panel doesn't like having its spacings set to 0
-    // while adding/dragging widgets in edit mode, so temporary restore them
     Binding {
         target: main.panelLayout
         property: "columnSpacing"
         value: main.widgetsSpacing
-        when: !main.editMode
     }
 
     Binding {
         target: main.panelLayout
         property: "rowSpacing"
         value: main.widgetsSpacing
-        when: !main.editMode
     }
 
     property QtObject panelBg: {
@@ -541,43 +597,6 @@ PlasmoidItem {
         containmentItem.Plasmoid.onContainmentDisplayHintsChanged.connect(setFloatingApplets);
     }
 
-    // HACK: change panelLayout spacing on startup to trigger a length reload
-    // BUG: https://bugs.kde.org/show_bug.cgi?id=489086
-    // https://github.com/luisbocanegra/plasma-panel-colorizer/issues/100
-
-    onPanelLayoutChanged: {
-        if (!panelLayout)
-            return;
-        panelFixTimer.restart();
-    }
-
-    Timer {
-        id: panelFixTimer
-        repeat: false
-        interval: 2000
-        onTriggered: {
-            main.doPanelLengthFix = true;
-            Utils.delay(200, () => {
-                main.doPanelLengthFix = false;
-                main.reconfigure();
-            }, main);
-        }
-    }
-
-    Binding {
-        target: main.panelLayout
-        property: "columnSpacing"
-        value: 0
-        when: main.doPanelLengthFix
-    }
-
-    Binding {
-        target: main.panelLayout
-        property: "rowSpacing"
-        value: 0
-        when: main.doPanelLengthFix
-    }
-
     onPanelLayoutCountChanged: {
         // console.log("onPanelLayoutCountChanged")
         Qt.callLater(initAll);
@@ -665,17 +684,6 @@ PlasmoidItem {
     }
 
     DBusMethodCall {
-        id: dbusKWinReconfigure
-        service: "org.kde.KWin"
-        objectPath: "/KWin"
-        iface: service
-        method: "reconfigure"
-        arguments: []
-        signature: null
-        inSignature: null
-    }
-
-    DBusMethodCall {
         id: dbusEvaluateScript
         service: "org.kde.plasmashell"
         objectPath: "/PlasmaShell"
@@ -685,24 +693,6 @@ PlasmoidItem {
         signature: null
         inSignature: null
         useGdbus: true
-    }
-
-    function reconfigure() {
-        // sometimes windows won't update when the panel visibility or height
-        // (and maybe other properties) changes, this is more noticeable with
-        // krohnkite tiling extension so we make the panel visible by
-        // activating the widget for a moment which in turn activates the panel
-        // and org.kde.KWin.reconfigure triggers the resize we need
-        // TODO figure out how the desktop edit mode informs the new available size
-        if (isWayland) {
-            // X11 doesn't seem to need it and also will flicker the panel/screen
-            dbusKWinReconfigure.call();
-        }
-    }
-
-    function activatePlasmoidCycle() {
-        Plasmoid.activated();
-        Plasmoid.activated();
     }
 
     // https://github.com/olib14/pinpanel/blob/2d126f0f3ac3e35a725f05b0060a3dd5c924cbe7/package/contents/ui/main.qml#L58 ♥
@@ -908,12 +898,13 @@ PlasmoidItem {
 
     onHideWidgetChanged: updatePlasmoidStatus()
 
-    property PlasmaCore.Action hideWidgetAction: PlasmaCore.Action {
+    PlasmaCore.Action {
+        id: hideWidgetAction
         text: i18n("Hide widget (visible in panel Edit Mode)")
         checkable: true
         icon.name: "visibility-symbolic"
         checked: Plasmoid.configuration.hideWidget
-        onTriggered: {
+        onTriggered: checked => {
             Plasmoid.configuration.hideWidget = checked;
             Plasmoid.configuration.writeConfig();
         }

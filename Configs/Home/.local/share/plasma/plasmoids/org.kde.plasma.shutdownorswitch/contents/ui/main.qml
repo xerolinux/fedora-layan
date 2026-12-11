@@ -14,6 +14,7 @@ import org.kde.config as KConfig  // KAuthorized.authorizeControlModule
 import org.kde.coreaddons as KCoreAddons // kuser
 import org.kde.plasma.components as PlasmaComponents
 import org.kde.plasma.core as PlasmaCore
+import org.kde.plasma.plasma5support as Plasma5Support
 import org.kde.plasma.plasmoid
 
 import org.kde.plasma.private.sessions as Sessions
@@ -31,6 +32,7 @@ PlasmoidItem {
     readonly property bool showRestart: Plasmoid.configuration.showRestart
     readonly property bool showShutdown: Plasmoid.configuration.showShutdown
     readonly property bool showSuspend: Plasmoid.configuration.showSuspend
+    readonly property bool showTurnOffDisplays: Plasmoid.configuration.showTurnOffDisplays
     readonly property bool showSuspendThenHibernate: Plasmoid.configuration.showSuspendThenHibernate
     readonly property bool showHibernate: Plasmoid.configuration.showHibernate
     readonly property bool showNewSession: Plasmoid.configuration.showNewSession
@@ -39,6 +41,15 @@ PlasmoidItem {
     readonly property int shutdownConfirmation: Plasmoid.configuration.shutdownConfirmation - 1
     readonly property int rebootConfirmation: Plasmoid.configuration.rebootConfirmation - 1
     readonly property int logoutConfirmation: Plasmoid.configuration.logoutConfirmation - 1
+    readonly property string iconNewSession: Plasmoid.configuration.iconNewSession
+    readonly property string iconLockScreen: Plasmoid.configuration.iconLockScreen
+    readonly property string iconLogOut: Plasmoid.configuration.iconLogOut
+    readonly property string iconReboot: Plasmoid.configuration.iconReboot
+    readonly property string iconShutDown: Plasmoid.configuration.iconShutDown
+    readonly property string iconSuspend: Plasmoid.configuration.iconSuspend
+    readonly property string iconTurnOffDisplay: Plasmoid.configuration.iconTurnOffDisplay
+    readonly property string iconSuspendThenHibernate: Plasmoid.configuration.iconSuspendThenHibernate
+    readonly property string iconHibernate: Plasmoid.configuration.iconHibernate
 
     readonly property bool isVertical: Plasmoid.formFactor === PlasmaCore.Types.Vertical
     readonly property bool inPanel: (Plasmoid.location === PlasmaCore.Types.TopEdge
@@ -133,6 +144,18 @@ PlasmoidItem {
             id: sessionsModel
         }
 
+        Plasma5Support.DataSource {
+            id: executable
+            engine: "executable"
+            connectedSources: []
+            onNewData: function(sourceName, data) {
+                disconnectSource(sourceName)
+            }
+            function exec(cmd) {
+                connectSource(cmd)
+            }
+        }
+
         ColumnLayout {
             id: column
 
@@ -196,7 +219,7 @@ PlasmoidItem {
             ActionListDelegate {
                 id: newSessionButton
                 text: showText ? i18nc("@action", "New Session") : ""
-                icon.name: "system-switch-user"
+                icon.name: iconNewSession
                 visible: sessionsModel.canStartNewSession && showNewSession
                 KeyNavigation.up: userList.count > 0 ? userList.itemAtIndex(userList.count - 1) : currentUserItem.nextItemInFocusChain()
                 KeyNavigation.down: lockScreenButton
@@ -206,7 +229,7 @@ PlasmoidItem {
             ActionListDelegate {
                 id: lockScreenButton
                 text: showText ? i18nc("@action", "Lock Screen") : ""
-                icon.name: "system-lock-screen"
+                icon.name: iconLockScreen
                 visible: sm.canLock && showLockScreen
                 KeyNavigation.up: newSessionButton
                 KeyNavigation.down: leaveButton
@@ -216,7 +239,7 @@ PlasmoidItem {
             ActionListDelegate {
                 id: leaveButton
                 text: showText ? i18nc("@action", "Log Out") : ""
-                icon.name: "system-log-out"
+                icon.name: iconLogOut
                 visible: sm.canLogout && showLogOut
                 KeyNavigation.up: lockScreenButton
                 onClicked: sm.requestLogout(logoutConfirmation)
@@ -225,7 +248,7 @@ PlasmoidItem {
             ActionListDelegate {
                 id: rebootButton
                 text: showText ? i18nc("@action", "Reboot") : ""
-                icon.name: "system-reboot"
+                icon.name: iconReboot
                 visible: sm.canReboot && showRestart
                 onClicked: sm.requestReboot(rebootConfirmation)
             }
@@ -233,7 +256,7 @@ PlasmoidItem {
             ActionListDelegate {
                 id: shutdownButton
                 text: showText ? i18nc("@action", "Shutdown") : ""
-                icon.name: "system-shutdown"
+                icon.name: iconShutDown
                 visible: sm.canShutdown && showShutdown
                 onClicked: sm.requestShutdown(shutdownConfirmation)
             }
@@ -241,15 +264,23 @@ PlasmoidItem {
             ActionListDelegate {
                 id: suspendButton
                 text: showText ? i18nc("@action", "Suspend") : ""
-                icon.name: "system-suspend"
+                icon.name: iconSuspend
                 visible: sm.canSuspend && showSuspend
                 onClicked: sm.suspend()
             }
 
             ActionListDelegate {
+                id: turnOffDisplaysButton
+                text: showText ? i18nc("@action", "Turn Off Displays") : ""
+                icon.name: iconTurnOffDisplay
+                visible: showTurnOffDisplays
+                onClicked: executable.exec("kscreen-doctor --dpms off")
+            }
+
+            ActionListDelegate {
                 id: suspendThenHibernateButton
                 text: showText ? i18nc("@action", "Suspend then Hibernate") : ""
-                icon.name: "system-suspend-hibernate"
+                icon.name: iconSuspendThenHibernate
                 visible: sm.canSuspendThenHibernate && showSuspendThenHibernate
                 onClicked: sm.suspendThenHibernate()
             }
@@ -257,7 +288,7 @@ PlasmoidItem {
             ActionListDelegate {
                 id: hibernateButton
                 text: showText ? i18nc("@action", "Hibernate") : ""
-                icon.name: "system-hibernate"
+                icon.name: iconHibernate
                 visible: sm.canHibernate && showHibernate
                 onClicked: sm.hibernate()
             }

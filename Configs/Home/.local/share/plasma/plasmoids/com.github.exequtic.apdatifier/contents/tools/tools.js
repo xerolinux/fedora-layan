@@ -25,13 +25,21 @@ function execute(command, callback, opt) {
 }
 
 const readFile = (file) => `[ -f "${file}" ] && cat "${file}"`
-const writeFile = (data, redir, file) => `echo '${data}' ${redir} "${file}"`
+const writeFile = (data, redir, file) => `echo '${String(data).replace(/'/g, "'\\''")}' ${redir} "${file}"`
 const saveTimestamp = () => execute(writeFile(Math.round(sts.lastCheck).toString(), '>', timestampFile))
 
 const bash = (script, ...args) => scriptDir + script + ' ' + args.join(' ')
+const shellArg = (value) => "'" + String(value).replace(/'/g, "'\\''") + "'"
 const runInTerminal = (script, ...args) => {
-    const cmd = bash('terminal', script, ...args)
-    execute(`kstart -- bash -c '${cmd}'`)
+    const selection = cfg.terminal || "kde-default"
+    if (selection === "custom" && !String(cfg.terminalCommand || "").trim()) {
+        Error(1, i18n("Set a custom terminal command in the widget settings."))
+        return
+    }
+    const parts = [scriptDir + "terminal", selection]
+    if (selection === "custom") parts.push(cfg.terminalCommand)
+    parts.push(script, ...args)
+    execute("kstart -- " + parts.map(shellArg).join(" "))
     if (script === "upgrade") {
         runLater(5000, () => upgradeTimer.start())
         scheduler.stop()
@@ -69,6 +77,7 @@ function Error(code, err) {
 
 function handleError(code, err, type, onError) {
     if (code && err) {
+        if (type === "aur") err = err.replace(/(https?:\/\/[^\s)?]+)\?[^\s)]+/g, '$1?…')
         sts.errors = sts.errors.concat([{code: code, message: err.trim(), type: type}])
         onError()
         return true
@@ -94,7 +103,10 @@ function init() {
                 }
                 config.forEach(line => {
                     const match = line.match(/(\w+)="([^"]*)"/)
-                    if (match) plasmoid.configuration[match[1]] = convert(match[2])
+                    if (match) {
+                        if (typeof plasmoid.configuration[match[1]] === "object") return // skip font
+                        plasmoid.configuration[match[1]] = convert(match[2])
+                    }
                 })
             }
 
@@ -126,22 +138,7 @@ function init() {
             if (Error(code, err)) return
             if (out && validJSON(out, newsFile)) {
                 const news = JSON.parse(out.trim())
-                let migrate = false //
-                for (const article of news) {
-                    // todo: remove later
-                    if (article.timestamp === undefined && article.date) {
-                        migrate = true
-                        const [d, t] = article.date.split(" | ")
-                        const [day, month, year] = d.split(".").map(Number)
-                        const [hour, minute] = t.split(":").map(Number)
-                        article.timestamp = Math.floor(new Date(year, month - 1, day, hour, minute).getTime() / 1000)
-                        delete article.date
-                    }//
-
-                    addNewsItem(article)
-                }
-
-                if (migrate) saveNews() //
+                for (const article of news) addNewsItem(article)
             }
 
             onStartup()
@@ -162,6 +159,7 @@ function saveConfig() {
     Object.keys(cfg).forEach(key => {
         if (key.endsWith("Default")) {
             let name = key.slice(0, -7)
+            if (typeof cfg[name] === "object" || name === "terminalCommand") return
             config += `${name}="${cfg[name]}"\n`
         }
     })
@@ -169,25 +167,27 @@ function saveConfig() {
 }
 
 function checkDependencies() {
-    const pkgs = "pacman flatpak fwupdmgr paru pikaur yay jq tmux alacritty foot ghostty gnome-terminal kitty konsole lxterminal ptyxis terminator tilix wezterm xterm yakuake"
-    const checkPkg = (pkgs) => `for pkg in ${pkgs}; do command -v $pkg || echo; done`
-    const populate = (data) => data.map(item => ({ "name": item.split("/").pop(), "value": item }))
-
-    execute(checkPkg(pkgs), (cmd, out, err, code) => {
+    execute(bash('utils', 'checkPkgs'), (cmd, out, err, code) => {
         if (Error(code, err)) return
 
         const output = out.split("\n")
 
-        const [pacman, flatpak, fwupdmgr, paru, pikaur, yay, jq, tmux ] = output.map(Boolean)
-        cfg.packages = { pacman, flatpak, fwupdmgr, paru, pikaur, yay, jq, tmux }
+        const [pacman, flatpak, fwupdmgr, paru, pikaur, yay, jq, tmux, dnf ] = output.map(Boolean)
+        cfg.packages = { pacman, flatpak, fwupdmgr, paru, pikaur, yay, jq, tmux, dnf }
         if (!cfg.wrapper) cfg.wrapper = paru ? "paru" : yay ? "yay" : pikaur ? "pikaur" : ""
 
-        const terminals = populate(output.slice(8).filter(Boolean))
+        const terminals = output.slice(9).filter(Boolean).map(item => ({
+            "name": item.split("/").pop(),
+            "value": item
+        }))
         cfg.terminals = terminals.length > 0 ? terminals : null
-        if (!cfg.terminal) cfg.terminal = cfg.terminals.length > 0 ? cfg.terminals[0].value : ""
+        if (!cfg.terminal) cfg.terminal = "kde-default"
+        else if (cfg.terminal !== "kde-default" && cfg.terminal !== "custom" &&
+                 !terminals.some(t => t.value === cfg.terminal)) cfg.terminal = "kde-default"
 
         if (!pacman) plasmoid.configuration.arch = false
         if (!pacman || (!yay && !paru && !pikaur)) plasmoid.configuration.aur = false
+        if (!dnf) plasmoid.configuration.dnf = false
         if (!flatpak) plasmoid.configuration.flatpak = false
         if (!fwupdmgr) plasmoid.configuration.fwupd = false
         if (!tmux) plasmoid.configuration.tmuxSession = false
@@ -203,9 +203,9 @@ function upgradePackage(name, appID, contentID) {
     if (sts.upgrading) return
 
     if (appID) {
-        runInTerminal("upgrade", "flatpak", appID, name)
+        runInTerminal("upgrade", "flatpak-pkg", appID, name)
     } else if (contentID) {
-        runInTerminal("upgrade", "widget", contentID, name)
+        runInTerminal("upgrade", "widget-pkg", contentID, name)
     }
 }
 
@@ -254,6 +254,14 @@ function upgradeSystem() {
     runInTerminal("upgrade", "full", `${ignorePkgs}`)
 }
 
+function upgradePart(source) {
+    if (sts.upgrading && !cfg.tmuxSession) return
+    if (source === "system") {
+        runInTerminal("upgrade", "system", buildIgnoreString())
+    } else {
+        runInTerminal("upgrade", source)
+    }
+}
 
 function stopCheck() {
     sts.errors = []
@@ -321,13 +329,14 @@ function checkUpdates() {
     scheduler.stop()
     sts.busy = true
 
-    let archRepos = [], archAur = [], flatpak = [], widgets = [], firmwares = []
+    let archRepos = [], archAur = [], dnfPkgs = [], flatpak = [], widgets = [], firmwares = []
 
     const feeds = cfg.feedsEnabled ? parseCustomFeeds(cfg.feeds).map(u => `'${u}'`).join(' ') : ""
     const news = feeds && cfg.packages?.jq
 
              news ? checkNews() :
          cfg.arch ? checkRepos() :
+          cfg.dnf ? checkDnf() :
           cfg.aur ? checkAur() :
       cfg.flatpak ? checkFlatpak() :
       cfg.widgets ? checkWidgets() :
@@ -335,11 +344,12 @@ function checkUpdates() {
                     merge()
 
     function checkNews() {
-        const next = () => cfg.arch ? checkRepos() : cfg.aur ? checkAur() : cfg.flatpak ? checkFlatpak() :
+        const next = () => cfg.arch ? checkRepos() : cfg.dnf ? checkDnf() : cfg.aur ? checkAur() : cfg.flatpak ? checkFlatpak() :
                            cfg.widgets ? checkWidgets() : cfg.fwupd ? checkFirmwares() : merge()
         sts.statusIco = cfg.ownIconsUI ? "status_news" : "news-subscribe"
         sts.statusMsg = i18n("Checking latest news...")
         execute(bash('utils', 'rss', feeds), (cmd, out, err, code) => {
+            if (handleError(code, err, "news", next)) return
             if (out) {
                 const news = JSON.parse(out.trim())
                 if (cfg.notifyNews) {
@@ -367,15 +377,16 @@ function checkUpdates() {
                         if (!newLinks.includes(modelItem.link)) newsModel.remove(i)
                     }
                 }
+
+                saveNews()
             }
 
-            if (handleError(code, err, "news", next)) return
             next()
         }, procOpt)
     }
 
     function checkRepos() {
-        const next = () => cfg.aur ? checkAur() : cfg.flatpak ? checkFlatpak() :
+        const next = () => cfg.dnf ? checkDnf() : cfg.aur ? checkAur() : cfg.flatpak ? checkFlatpak() :
                            cfg.widgets ? checkWidgets() : cfg.fwupd ? checkFirmwares() : merge()
         sts.statusIco = cfg.ownIconsUI ? "status_package" : "apdatifier-package"
         sts.statusMsg = i18n("Synchronizing pacman databases...")
@@ -406,6 +417,48 @@ function checkUpdates() {
                 archAur = result
                 next()
             })
+        }, procOpt)
+    }
+
+    function checkDnf() {
+        const next = () => cfg.aur ? checkAur() : cfg.flatpak ? checkFlatpak() :
+                           cfg.widgets ? checkWidgets() : cfg.fwupd ? checkFirmwares() : merge()
+        sts.statusIco = cfg.ownIconsUI ? "status_package" : "apdatifier-package"
+        sts.statusMsg = i18n("Synchronizing dnf metadata...")
+
+        // A failed sync must not abort the check: the queries below can still use the existing cache.
+        execute("dnf5 -q makecache >/dev/null 2>&1", (cmd, out, err, code) => {
+            sts.statusMsg = i18n("Checking dnf updates...")
+
+            const qfUpdates = '%{name}|%{arch}|%{evr}|%{repoid}|%{summary}|%{url}\\n'
+            const qfInstalled = '%{name}|%{arch}|%{evr}|%{reason}\\n'
+            const rows = out => out.trim() ? out.trim().split("\n").map(l => l.trim().split("|")) : []
+
+            execute(`dnf5 -q repoquery --cacheonly --upgrades --latest-limit=1 --qf "${qfUpdates}"`, (cmd, out, err, code) => {
+                if (handleError(code, err, "dnf", next)) return
+                const updates = rows(out)
+                if (updates.length === 0) { dnfPkgs = []; next(); return }
+
+                execute(`dnf5 -q repoquery --cacheonly --installed --qf "${qfInstalled}"`, (cmd, out, err, code) => {
+                    if (handleError(code, err, "dnf", next)) return
+                    const installed = new Map(rows(out).map(p => [p[0] + "." + p[1], { VO: p[2], reason: (p[3] || "").toLowerCase() }]))
+
+                    const seen = new Set()
+                    dnfPkgs = updates.filter(p => !seen.has(p[0]) && seen.add(p[0])).map(p => {
+                        const found = installed.get(p[0] + "." + p[1]) || {}
+                        return {
+                            NM: p[0],
+                            DE: p.slice(4, -1).join("|"),
+                            LN: p[p.length - 1],
+                            RE: p[3],
+                            VO: found.VO || "",
+                            VN: p[2],
+                            RN: found.reason === "user" ? "explicit" : "dependency"
+                        }
+                    })
+                    next()
+                }, procOpt)
+            }, procOpt)
         }, procOpt)
     }
 
@@ -462,7 +515,7 @@ function checkUpdates() {
     }
 
     function merge() {
-        const list = keys(archRepos.concat(archAur, flatpak, widgets, firmwares))
+        const list = keys(archRepos.concat(archAur, dnfPkgs, flatpak, widgets, firmwares))
 
         const finish = (finalList) => {
             sts.errors.length > 0
@@ -696,7 +749,10 @@ function finalize(list) {
 
     if (cfg.notifyUpdates) {
         const cached = new Map(cache.map(el => [el.NM, el.VN]))
-        const newList = applyRules(list).filter(el => !cached.has(el.NM) || (cfg.notifyEveryBump && cached.get(el.NM) !== el.VN))
+        const newList = applyRules(list).filter(el =>
+            (!cfg.notifyExplicitOnly || !el.RN || el.RN === "explicit") &&
+            (!cached.has(el.NM) || (cfg.notifyEveryBump && cached.get(el.NM) !== el.VN))
+        )
     
         if (newList.length > 0) {
             const title = i18np("+%1 new update", "+%1 new updates", newList.length)
@@ -713,7 +769,7 @@ function saveCache(list) {
     if (JSON.stringify(list).length > 130000) {
         let start = 0
         const chunkSize = 200
-        const json = JSON.stringify(keys(sortList(JSON.parse(JSON.stringify(list)), true))).replace(/},/g, "},\n").replace(/'/g, "")
+        const json = JSON.stringify(keys(sortList(JSON.parse(JSON.stringify(list)), true))).replace(/},/g, "},\n")
         const lines = json.split("\n")
         while (start < lines.length) {
             const chunk = lines.slice(start, start + chunkSize).join("\n")
@@ -892,9 +948,7 @@ function switchScheduler() {
 }
 
 function toFileFormat(obj) {
-    const jsonStringWithSpace = JSON.stringify(obj, null, 2)
-    const writebleJsonStrings = jsonStringWithSpace.replace(/'/g, "")
-    return writebleJsonStrings
+    return JSON.stringify(obj, null, 2)
 }
 
 function validJSON(string, file) {
@@ -980,4 +1034,3 @@ function removeNewsItem(index) {
 
     saveNews()
 }
-

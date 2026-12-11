@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: colorizer\n"
 "Report-Msgid-Bugs-To: https://github.com/luisbocanegra/plasma-panel-colorizer\n"
-"POT-Creation-Date: 2026-08-09 07:39+0000\n"
+"POT-Creation-Date: 2026-12-11 00:49+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -201,7 +201,7 @@ msgstr "Imatge"
 msgid "High resolution images can slow down the desktop when the panel or widget size changes!"
 msgstr "Les imatges d'alta resolució poden alentir l'escriptori quan canvia la mida dels ginys o del panell!"
 
-#: ../contents/ui/components/FormColors.qml ../contents/ui/configAppearance.qml
+#: ../contents/ui/components/FormColors.qml
 msgid "Element:"
 msgstr "Element:"
 
@@ -410,6 +410,22 @@ msgid "When there are no widgets visible"
 msgstr "Quan no hi hagi ginys visibles"
 
 #: ../contents/ui/components/FormWidgetSettings.qml
+msgid "Distance from screen edge:"
+msgstr ""
+
+#: ../contents/ui/components/FormWidgetSettings.qml
+msgid "Plasma 6.4 and newer only supports adjacent panels in the same screen edge, if two or more panels share the same space they will overlap.<br>By increasing this distance you can avoid that, simulating a stacked layout. Works best with panels that can hide."
+msgstr ""
+
+#: ../contents/ui/components/FormWidgetSettings.qml
+msgid "Requires a Wayland session."
+msgstr ""
+
+#: ../contents/ui/components/FormWidgetSettings.qml
+msgid "C++ plugin not found. Install the plugin and restart plasmashell to use this feature. See <a href=\"%1\">install instructions</a>."
+msgstr ""
+
+#: ../contents/ui/components/FormWidgetSettings.qml
 msgid "Customization"
 msgstr "Personalització"
 
@@ -438,8 +454,8 @@ msgid "Busy"
 msgstr "Ocupat"
 
 #: ../contents/ui/components/FormWidgetSettings.qml
-msgid "Change element appearance based on their state, configuration is stacked on top of the current appearance"
-msgstr "Canvia l'aparença de l'element segons els seu estat. La configuració s'aplica al damunt de l'aparença actual."
+msgid "Change element appearance based on their state, configuration is stacked on top of the Normal appearance"
+msgstr ""
 
 #: ../contents/ui/components/FormWidgetSettings.qml
 msgid "Blur custom background (Beta)"
@@ -474,8 +490,12 @@ msgid "Spacing:"
 msgstr "Espaiat:"
 
 #: ../contents/ui/components/FormWidgetSettings.qml
-msgid "<strong>Odd spacing</strong> values will be automatically converted to <strong>evens</strong> if <strong>Widget Islands</strong> feature is used."
-msgstr "Els valors d'<strong>espaiat imparells</strong> es convertiran automàticament a <strong>parells</strong> si es fan servir les <strong>Illes de ginys</strong>."
+msgid "<strong>Odd spacing</strong> value will be automatically converted to <strong>even</strong> when <strong>Widget Islands</strong> feature is used."
+msgstr ""
+
+#: ../contents/ui/components/FormWidgetSettings.qml
+msgid "Spacing of 0 on Plasma 6.8.2 and older may cause plasmashell to freeze when dragging things on it outside of edit mode, see <a href=\"%1\">#593</a>."
+msgstr ""
 
 #: ../contents/ui/components/FormWidgetSettings.qml
 msgid "Custom font:"
@@ -662,8 +682,8 @@ msgid "Thank you for using %1!"
 msgstr "Gràcies per fer servir l'%1!"
 
 #: ../contents/ui/components/SupportMe.qml
-msgid "If you enjoy using the plugin please consider sponsoring or donating so I can dedicate more time to maintain and improve this and <a href=\"%1\">my other projects</a>."
-msgstr "Si us agrada el complement, penseu si voleu ser patrocinador o fer una donació perquè pugui dedicar més temps a mantenir-lo i millorar-lo, tant aquest projecte com <a href=\"%1\">altres dels meus projectes</a>."
+msgid "Consider sponsoring or donating to support the continued maintenance of this and <a href=\"%1\">my other projects</a>."
+msgstr ""
 
 #: ../contents/ui/components/SupportMe.qml
 msgid "You can also"
@@ -710,6 +730,14 @@ msgid "Delete"
 msgstr "Esborra"
 
 #: ../contents/ui/components/WidgetCardTextIconFixes.qml
+msgid "Keep original"
+msgstr ""
+
+#: ../contents/ui/components/WidgetCardTextIconFixes.qml
+msgid "Force text/icon"
+msgstr ""
+
+#: ../contents/ui/components/WidgetCardTextIconFixes.qml
 msgid "Mask"
 msgstr "Màscara"
 
@@ -738,24 +766,20 @@ msgid "Widgets"
 msgstr "Ginys"
 
 #: ../contents/ui/configAppearance.qml
-msgid "Tray widgets"
-msgstr "Ginys de la safata"
-
-#: ../contents/ui/configAppearance.qml
-msgid "Part of the panel on which the options below will be applied."
-msgstr "Part del panell a la qual s'aplicaran les opcions de sota."
+msgid "Tray Widgets"
+msgstr ""
 
 #: ../contents/ui/configBlacklistWidgets.qml
-msgid "Blacklist widgets to keep their default appearance. A logout may be required for some widgets to fully restore their default appearance."
-msgstr "Posa ginys a la llista negra per a mantenir-ne l'aparença. Potser caldrà sortir de la sessió perquè alguns ginys recuperin del tot la seva aparença per defecte."
-
-#: ../contents/ui/configBlacklistWidgets.qml
-msgid "Blacklist spacers"
-msgstr "Posa els espaiadors a la llista negra"
+msgid "Blacklist widgets to exclude them from customization. A logout may be required for some widgets to fully restore their original appearance."
+msgstr ""
 
 #: ../contents/ui/configBlacklistWidgets.qml ../contents/ui/configTrayIconsReplacer.qml
 msgid "Remove all"
 msgstr "Trau-ho tot"
+
+#: ../contents/ui/configBlacklistWidgets.qml
+msgid "Blacklist spacers"
+msgstr "Posa els espaiadors a la llista negra"
 
 #: ../contents/ui/configGeneral.qml
 msgid "Hide widget:"
@@ -1050,6 +1074,10 @@ msgid "Refresh presets"
 msgstr "Actualitza els perfils"
 
 #: ../contents/ui/configPresets.qml
+msgid "Search presets"
+msgstr ""
+
+#: ../contents/ui/configPresets.qml
 msgid "Built-in"
 msgstr "Intern"
 
@@ -1070,12 +1098,12 @@ msgid "Update preview"
 msgstr "Actualitza la vista prèvia"
 
 #: ../contents/ui/configStockPanelSettings.qml
-msgid "Changing panel position is currently unstable and may cause Plasma to crash when moving panels between non-parallel edges (e.g from top to left)."
-msgstr "Canviar la posició del panell és inestable ara mateix i pot provocar que el Plasma falli quan es mouen els panells entre vores no paral·leles, com ara de dalt a l'esquerra."
+msgid "Changing panel position may cause Plasma to crash when moving panels between perpendicular edges (e.g from top to left)."
+msgstr ""
 
 #: ../contents/ui/configStockPanelSettings.qml
-msgid "Opacity and Screen options require <b>Plasma 6.3</b> or newer.<br>Opacity depends on the current Plasma Theme, for finer control or full transparency use <b>Panel Opacity</b> and <b>Native panel background</b> options in <b>Appearance</b> tab instead."
-msgstr "Les opcions d'opacitat i pantalla requereixen la versió del <b>Plasma 6.3</b> o superior.<br>L'opacitat depèn del tema del Plasma actual. Si voleu un control més fi o transparència total, feu servir les opcions d'<b>Opacitat del Panell</b> i de <b>Fons nadiu del panell</b> de la pestanya <b>Aparença</b>."
+msgid "Screen option requires <b>Plasma 6.3</b> or newer.<br>Opacity option requires Plasma <b>6.6</b> or newer and depends on the current Plasma Theme. For finer control or full transparency use <b>Panel Opacity</b> and <b>Native panel background</b> options in <b>Appearance</b> tab instead."
+msgstr ""
 
 #: ../contents/ui/configStockPanelSettings.qml
 msgid "Screen"
@@ -1194,44 +1222,34 @@ msgid "Show/Hide"
 msgstr "Mostra/Amaga"
 
 #: ../contents/ui/configStockPanelSettings.qml
-msgid "Show:"
-msgstr "Mostra:"
-
-#: ../contents/ui/configStockPanelSettings.qml
-msgid ""
-"WARNING: Use Show/Hide with caution, if you hide the panel and have not configured preset auto-loading or know how to switch presets using D-Bus (or have disabled it), you will have no way to make it visible again without manually removing the configuration or Panel Colorizer, use the command below in terminal/tty then log out or reboot, it will remove the configuration from all Panel Colorizer "
-"instances so make sure to save the others first"
+msgid "Hide:"
 msgstr ""
-"AVÍS: Feu servir Mostra/Amaga amb precaució. Si amagueu el panell i no heu configurat un perfil d'autocàrrega o no sabeu canviar de perfil amb el D-Bus (o ho teniu desactivat), no podreu tornar a fer-lo visible sense haver de traure tota la configuració o bé desinstal·lar l'Acoloridor de panells. Feu servir l'ordre de més avall en una terminal/tty quan sortiu de la sessió o reinicieu per tal de "
-"traure la configuració de totes les instàncies de l'Acoloridor de panells. Assegureu-vos de desar la configuració de totes les instàncies de l'Acoloridor abans de fer-ho."
 
 #: ../contents/ui/configStockPanelSettings.qml
-msgid "If you have D-Bus enabled is it recommended that you use that with shortcuts instead. Consult the README to learn more or see the General tab for some examples."
-msgstr "Si teniu el D-Bus activat, es recomana que el feu servir en lloc de les dreceres. Consulteu el LLEGEIX-ME per a saber més de la pestanya General i veure'n alguns exemples."
-
-#: ../contents/ui/configStockPanelSettings.qml
-msgid "D-Bus usage"
-msgstr "Ús del D-Bus"
-
-#: ../contents/ui/configTextIconFix.qml
-msgid ""
-"Fix text and icon colors/font for widgets where the normal method doesn't work or is reset by the widget.<br> - <strong>Mask</strong>: Force color on SVG icons, useful for symbolic icons.<br> - <strong>Color Effect</strong>: Force color on text and icons using post-processing effect, useful for non-symbolic icons.<br> - <strong>Refresh</strong>: Re-apply color/font at a fixed interval, useful "
-"for widgets that recreate or recolor content themselves.<br>To restore the <strong>Mask<strong> and <strong>Color Effect</strong> disable and restart Plasma or logout."
+msgid "Hidden panels are visible in Edit Mode."
 msgstr ""
-"Canvia els colors de text, el tipus de lletra o la icona dels als ginys per als quals el mètode normal no funciona o l'efecte no és permanent.<br> ‒ <strong>Màscara</strong>: Força l'acoloriment d'icones (icones simbòliques).<br> ‒ <strong>Efecte de color</strong>: Força l'acoloriment de text/icones fent servir un efecte de post-processat (per a qualsevol icona).<br> ‒ <strong>Actualitza</"
-"strong>: Torna a aplicar l'acoloriment o el tipus de lletra a un interval fixat, per a ginys que recreen o canvien el color del contingut per si mateixos<br>Per a restaurar la <strong>Màscara<strong> i l'<strong>Efecte de color</strong>, desactiveu i reinicieu el Plasma o sortiu de la sessió."
 
 #: ../contents/ui/configTextIconFix.qml
 msgid "Restore default (removes all icon and text fixes)"
 msgstr "Restaura els valors per defecte (trau tots els canvis d'icones i textos)"
 
 #: ../contents/ui/configTextIconFix.qml
-msgid "Force Text/Icon color"
-msgstr "Força el color de text/icona"
+msgid ""
+"Most widgets will follow the configured foreground color. If a widget doesn’t, or keeps changing them back, choose a fix below.<br><strong>Force text/icon</strong>: Overrides widget's static custom colors.<br><strong>Mask</strong>: Force color on SVG icons, fills the icon with a solid color, recommended only for symbolic icons.<br><strong>Color Effect</strong>: Force color on icons using a post-"
+"processing effect.<br><strong>Refresh</strong>: Re-apply color at the interval specified below, overrides the widget's dynamic custom colors.<br><strong>Keep original</strong>: Do not change the text/icon color."
+msgstr ""
 
 #: ../contents/ui/configTextIconFix.qml
 msgid "Refresh interval:"
 msgstr "Interval d'actualització"
+
+#: ../contents/ui/configTextIconFix.qml
+msgid "Apply the changes and restart plasmashell for changes to take full effect."
+msgstr ""
+
+#: ../contents/ui/configTextIconFix.qml
+msgid "Restart plasmashell"
+msgstr ""
 
 #: ../contents/ui/configTrayIconsReplacer.qml
 msgid "Add new"
@@ -1274,20 +1292,16 @@ msgid "How to use"
 msgstr "Com fer servir"
 
 #: ../contents/ui/configTrayIconsReplacer.qml
-msgid "1. Enable <b>Log icon changes</b> above<br>2. Run <b>journalctl -f</b> from terminal<br>3. Hover the System tray entry or trigger an icon change<br>4. Copy any of the properties: icon SHA1/name, title or name <br>5. Add a new rule with the SHA1/icon name/title/name you choose and specify the custom icon name or file"
+msgid "1. Enable <b>Log icon changes</b> above<br>2. Run <b>journalctl -f</b> from terminal<br>3. Hover the System tray entry or trigger an icon change<br>4. Copy one of the properties: icon SHA1, icon name, name or title<br>5. Add a new rule with the matching property you choose and specify the replacement icon name or file"
 msgstr ""
-"1. Activeu els <b>registre de canvis d'icones</b> de més amunt.<br>2. Executeu <b>journalctl -f</b> en un terminal.<br>3. Passeu el ratolí per sobre de la safata del sistema o provoqueu un canvi d'icona.<br>4. Copieu qualssevol de les propietats: SHA1/nom de la icona, títol o nom.<br>5. Afegiu una regla nova amb el SH1/nom de la icona/títol/nom que escolliu i especifiqueu el fitxer o nom de la "
-"icona personalitzat."
 
 #: ../contents/ui/configTrayIconsReplacer.qml
 msgid "<b>Note</b>: There are some rules without icon as there was no matching one in Papirus, you can override those with your own icons by copying the rule to <b>User Replacements</b>"
 msgstr "<b>Nota</b>: Hi ha algunes regles sense icona, ja que el Papirus no té la icona corresponent. Podeu sobreescriure-ho amb les vostres pròpies icones si copieu la regla als <b>reemplaçaments d'usuari</b>."
 
 #: ../contents/ui/configTrayIconsReplacer.qml
-msgid "<b>Note</b>: Some applications like Signal are missing accumulated notification icons, contribution of missing icons via GitHub pull request or issue is very welcome, please do so by providing the the description + SHA1/title/name + icon-name from Papirus (panel/status icons only if no matching icon exists, otherwise it can be omitted)"
+msgid "<b>Note</b>: Some applications like Signal are missing accumulated notification icons, contribution of missing icons via GitHub pull request or issue is very welcome, please do so by providing the the description + icon SHA1/icon name/title/name + icon-name from Papirus (panel/status icons only if no matching icon exists, otherwise it can be omitted)"
 msgstr ""
-"<b>Nota</b>: A algunes aplicacions com ara Signal els fan falta icones de notificacions acumulades. Si voleu, podeu ajudar el seu projecte si els feu arribar les icones que els fan falta a través d'una <i>pull request</i> o d'un <i>issue</i>via GitHub. Afegiu-hi una bona descripció + SHA1/títol/nom + nom de la icona del Papirus (les icones de panell/estat només si no hi ha cap icona coincident; "
-"altrament ho podeu ometre)."
 
 #: ../contents/ui/configTrayIconsReplacer.qml
 msgid "<b>Note</b>: Matching properties (especially the SHA1) may change when applications get updated, rules will need to be updated when that happens."
@@ -1410,6 +1424,66 @@ msgstr "Amaga el giny (visible en Mode d'Edició del Panell)"
 #: ../contents/ui/main.qml
 msgid "A Plasmashell restart is required to remove all the modifications made by %1. Run systemctl restart --user plasma-plasmashell or log out and log back in."
 msgstr "Cal reiniciar el Plasmashell per a traure totes les modificacions de %1. Executeu systemctl restart --user plasma-plasmashell o sortiu i torneu a entrar a la sessió."
+
+#~ msgid "If you enjoy using the plugin please consider sponsoring or donating so I can dedicate more time to maintain and improve this and <a href=\"%1\">my other projects</a>."
+#~ msgstr "Si us agrada el complement, penseu si voleu ser patrocinador o fer una donació perquè pugui dedicar més temps a mantenir-lo i millorar-lo, tant aquest projecte com <a href=\"%1\">altres dels meus projectes</a>."
+
+#~ msgid "Change element appearance based on their state, configuration is stacked on top of the current appearance"
+#~ msgstr "Canvia l'aparença de l'element segons els seu estat. La configuració s'aplica al damunt de l'aparença actual."
+
+#~ msgid "Tray widgets"
+#~ msgstr "Ginys de la safata"
+
+#~ msgid "Part of the panel on which the options below will be applied."
+#~ msgstr "Part del panell a la qual s'aplicaran les opcions de sota."
+
+#~ msgid "Blacklist widgets to keep their default appearance. A logout may be required for some widgets to fully restore their default appearance."
+#~ msgstr "Posa ginys a la llista negra per a mantenir-ne l'aparença. Potser caldrà sortir de la sessió perquè alguns ginys recuperin del tot la seva aparença per defecte."
+
+#~ msgid "Changing panel position is currently unstable and may cause Plasma to crash when moving panels between non-parallel edges (e.g from top to left)."
+#~ msgstr "Canviar la posició del panell és inestable ara mateix i pot provocar que el Plasma falli quan es mouen els panells entre vores no paral·leles, com ara de dalt a l'esquerra."
+
+#~ msgid "Opacity and Screen options require <b>Plasma 6.3</b> or newer.<br>Opacity depends on the current Plasma Theme, for finer control or full transparency use <b>Panel Opacity</b> and <b>Native panel background</b> options in <b>Appearance</b> tab instead."
+#~ msgstr "Les opcions d'opacitat i pantalla requereixen la versió del <b>Plasma 6.3</b> o superior.<br>L'opacitat depèn del tema del Plasma actual. Si voleu un control més fi o transparència total, feu servir les opcions d'<b>Opacitat del Panell</b> i de <b>Fons nadiu del panell</b> de la pestanya <b>Aparença</b>."
+
+#~ msgid "Show:"
+#~ msgstr "Mostra:"
+
+#~ msgid ""
+#~ "WARNING: Use Show/Hide with caution, if you hide the panel and have not configured preset auto-loading or know how to switch presets using D-Bus (or have disabled it), you will have no way to make it visible again without manually removing the configuration or Panel Colorizer, use the command below in terminal/tty then log out or reboot, it will remove the configuration from all Panel "
+#~ "Colorizer instances so make sure to save the others first"
+#~ msgstr ""
+#~ "AVÍS: Feu servir Mostra/Amaga amb precaució. Si amagueu el panell i no heu configurat un perfil d'autocàrrega o no sabeu canviar de perfil amb el D-Bus (o ho teniu desactivat), no podreu tornar a fer-lo visible sense haver de traure tota la configuració o bé desinstal·lar l'Acoloridor de panells. Feu servir l'ordre de més avall en una terminal/tty quan sortiu de la sessió o reinicieu per tal "
+#~ "de traure la configuració de totes les instàncies de l'Acoloridor de panells. Assegureu-vos de desar la configuració de totes les instàncies de l'Acoloridor abans de fer-ho."
+
+#~ msgid "If you have D-Bus enabled is it recommended that you use that with shortcuts instead. Consult the README to learn more or see the General tab for some examples."
+#~ msgstr "Si teniu el D-Bus activat, es recomana que el feu servir en lloc de les dreceres. Consulteu el LLEGEIX-ME per a saber més de la pestanya General i veure'n alguns exemples."
+
+#~ msgid "D-Bus usage"
+#~ msgstr "Ús del D-Bus"
+
+#~ msgid "Force Text/Icon color"
+#~ msgstr "Força el color de text/icona"
+
+#~ msgid "<strong>Odd spacing</strong> values will be automatically converted to <strong>evens</strong> if <strong>Widget Islands</strong> feature is used."
+#~ msgstr "Els valors d'<strong>espaiat imparells</strong> es convertiran automàticament a <strong>parells</strong> si es fan servir les <strong>Illes de ginys</strong>."
+
+#~ msgid ""
+#~ "Fix text and icon colors/font for widgets where the normal method doesn't work or is reset by the widget.<br> - <strong>Mask</strong>: Force color on SVG icons, useful for symbolic icons.<br> - <strong>Color Effect</strong>: Force color on text and icons using post-processing effect, useful for non-symbolic icons.<br> - <strong>Refresh</strong>: Re-apply color/font at a fixed interval, "
+#~ "useful for widgets that recreate or recolor content themselves.<br>To restore the <strong>Mask<strong> and <strong>Color Effect</strong> disable and restart Plasma or logout."
+#~ msgstr ""
+#~ "Canvia els colors de text, el tipus de lletra o la icona dels als ginys per als quals el mètode normal no funciona o l'efecte no és permanent.<br> ‒ <strong>Màscara</strong>: Força l'acoloriment d'icones (icones simbòliques).<br> ‒ <strong>Efecte de color</strong>: Força l'acoloriment de text/icones fent servir un efecte de post-processat (per a qualsevol icona).<br> ‒ <strong>Actualitza</"
+#~ "strong>: Torna a aplicar l'acoloriment o el tipus de lletra a un interval fixat, per a ginys que recreen o canvien el color del contingut per si mateixos<br>Per a restaurar la <strong>Màscara<strong> i l'<strong>Efecte de color</strong>, desactiveu i reinicieu el Plasma o sortiu de la sessió."
+
+#~ msgid "1. Enable <b>Log icon changes</b> above<br>2. Run <b>journalctl -f</b> from terminal<br>3. Hover the System tray entry or trigger an icon change<br>4. Copy any of the properties: icon SHA1/name, title or name <br>5. Add a new rule with the SHA1/icon name/title/name you choose and specify the custom icon name or file"
+#~ msgstr ""
+#~ "1. Activeu els <b>registre de canvis d'icones</b> de més amunt.<br>2. Executeu <b>journalctl -f</b> en un terminal.<br>3. Passeu el ratolí per sobre de la safata del sistema o provoqueu un canvi d'icona.<br>4. Copieu qualssevol de les propietats: SHA1/nom de la icona, títol o nom.<br>5. Afegiu una regla nova amb el SH1/nom de la icona/títol/nom que escolliu i especifiqueu el fitxer o nom de "
+#~ "la icona personalitzat."
+
+#~ msgid "<b>Note</b>: Some applications like Signal are missing accumulated notification icons, contribution of missing icons via GitHub pull request or issue is very welcome, please do so by providing the the description + SHA1/title/name + icon-name from Papirus (panel/status icons only if no matching icon exists, otherwise it can be omitted)"
+#~ msgstr ""
+#~ "<b>Nota</b>: A algunes aplicacions com ara Signal els fan falta icones de notificacions acumulades. Si voleu, podeu ajudar el seu projecte si els feu arribar les icones que els fan falta a través d'una <i>pull request</i> o d'un <i>issue</i>via GitHub. Afegiu-hi una bona descripció + SHA1/títol/nom + nom de la icona del Papirus (les icones de panell/estat només si no hi ha cap icona "
+#~ "coincident; altrament ho podeu ometre)."
 
 #~ msgid "Use an integer when using <strong>Widget Islands</strong> to avoid rendering issues! <a href=\"https://github.com/luisbocanegra/plasma-panel-colorizer/issues/64\">See #64</a>"
 #~ msgstr "Feu servir un enter quan feu servir les <strong>Illes de ginys</strong> per a evitar problemes de renderització! <a href=\"https://github.com/luisbocanegra/plasma-panel-colorizer/issues/64\">Vegeu #64</a>"

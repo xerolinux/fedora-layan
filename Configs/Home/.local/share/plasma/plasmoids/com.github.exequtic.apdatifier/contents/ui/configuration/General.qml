@@ -19,6 +19,7 @@ SimpleKCM {
     property alias cfg_weeklyMinute: weeklyMinute.value
 
     property alias cfg_arch: arch.checked
+    property alias cfg_dnf: dnf.checked
     property alias cfg_aur: aur.checked
     property alias cfg_flatpak: flatpak.checked
     property alias cfg_fwupd: fwupd.checked
@@ -36,6 +37,7 @@ SimpleKCM {
     property alias cfg_notifyUpdates: notifyUpdates.checked
     property alias cfg_notifyUpdatesAction: notifyUpdatesAction.checked
     property alias cfg_notifyEveryBump: notifyEveryBump.checked
+    property alias cfg_notifyExplicitOnly: notifyExplicitOnly.checked
     property alias cfg_notifyNews: notifyNews.checked
     property alias cfg_notifyNewsAction: notifyNewsAction.checked
     property alias cfg_notifyErrors: notifyErrors.checked
@@ -270,6 +272,18 @@ SimpleKCM {
                     font.pointSize: instTip.font.pointSize
                     color: instTip.color
                     visible: !aur.enabled
+                }
+            }
+
+            RowLayout {
+                CheckBox {
+                    id: dnf
+                    text: i18n("DNF packages")
+                    enabled: pkg.dnf
+                }
+
+                Kirigami.ContextualHelpButton {
+                    toolTipText: i18n("Requires dnf5 (Fedora 41+). The metadata cache is synchronized automatically before each check.")
                 }
             }
 
@@ -539,6 +553,12 @@ SimpleKCM {
                 }
             }
 
+            CheckBox {
+                id: notifyExplicitOnly
+                text: i18n("Don't notify about dependencies")
+                enabled: notifyUpdates.checked
+            }
+
             RowLayout {
                 spacing: Kirigami.Units.largeSpacing * 2
 
@@ -772,11 +792,11 @@ SimpleKCM {
                 standardButtons: Kirigami.Dialog.Ok | Kirigami.Dialog.Cancel
                 onAccepted: {
                     if (installButton === 0) {
-                        JS.execute(JS.runInTerminal("utils", "installDev"))
+                        JS.runInTerminal("utils", "installDev")
                     } else if (installButton === 1) {
-                        JS.execute(JS.runInTerminal("utils", "installStable"))
+                        JS.runInTerminal("utils", "installStable")
                     } else {
-                        JS.execute(JS.runInTerminal("utils", "uninstall"))
+                        JS.runInTerminal("utils", "uninstall")
                     }
                 }
             }

@@ -62,7 +62,7 @@
     </entry>
     <entry name="ScreenStateCmd" type="String">
       <label>Command/script to get the screen state should return 0 for Off and anything else for On state</label>
-      <default>cat /sys/class/backlight/intel_backlight/actual_brightness 2> /dev/null || kscreen-doctor --dpms show 2> /dev/null | head -n1 | awk '{print $NF}'</default>
+      <default>cat /sys/class/backlight/*/actual_brightness 2> /dev/null || { [ -S "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/${WAYLAND_DISPLAY:-wayland-0}" ] &amp;&amp; kscreen-doctor --dpms show 2> /dev/null | head -n1 | awk '{print $NF}'; }</default>
     </entry>
     <entry name="CheckWindowsActiveScreen" type="Bool">
       <label>Whether or not check for windows from all screens instead of just the active one.</label>
@@ -77,7 +77,7 @@
       <default></default>
     </entry>
     <entry name="EffectsPlayVideo" type="String">
-      <default></default>
+      <default>windowaperture</default>
     </entry>
     <entry name="EffectsHideBlur" type="String">
       <default></default>
@@ -112,6 +112,18 @@
     <entry name="LastVideoPosition" type="Int">
       <default>0</default>
     </entry>
+    <entry name="LastVideoDay" type="String">
+      <default></default>
+    </entry>
+    <entry name="LastVideoNight" type="String">
+      <default></default>
+    </entry>
+    <entry name="LastVideoSunrise" type="String">
+      <default></default>
+    </entry>
+    <entry name="LastVideoSunset" type="String">
+      <default></default>
+    </entry>
     <!-- Mute audio
         0: when maximized or full-screen windows
         1: when a visible window is active
@@ -135,6 +147,22 @@
     <entry name="ChangeWallpaperTimerHours" type="Int">
       <default>0</default>
     </entry>
+    <entry name="DayNightCycleMode" type="Int">
+      <label>Mode</label>
+      <default>0</default>
+    </entry>
+    <entry name="DayNightCycleSunriseTime" type="Int">
+      <label>Time of sunrise</label>
+      <default>360</default>
+    </entry>
+    <entry name="DayNightCycleSunsetTime" type="Int">
+      <label>Time of sunset</label>
+      <default>1080</default>
+    </entry>
+    <entry name="DayNightCycleTransitionDuration" type="Int">
+      <label>Duration of sunrise and sunset (minutes)</label>
+      <default>5</default>
+    </entry>
     <entry name="ResumeLastVideo" type="Bool">
       <label>Whether or not to resume last playing video on startup</label>
       <default>True</default>
@@ -157,6 +185,16 @@
     </entry>
     <entry name="AlternativePlaybackRate" type="Double">
       <default>0.5</default>
+    </entry>
+    <entry name="DarkLightScheduleState" type="String">
+      <label>Saved dark light schedule state</label>
+      <default></default>
+    </entry>
+    <entry name="AudioFadeInOutDuration" type="Int">
+      <default>0</default>
+    </entry>
+    <entry name="LoadAheadTime" type="Int">
+      <default>1000</default>
     </entry>
   </group>
 </kcfg>

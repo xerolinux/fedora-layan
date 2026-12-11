@@ -33,6 +33,9 @@
     <entry name="showSuspend" type="Bool">
         <default>false</default>
     </entry>
+    <entry name="showTurnOffDisplays" type="Bool">
+        <default>false</default>
+    </entry>
     <entry name="showHibernate" type="Bool">
         <default>false</default>
     </entry>
@@ -56,6 +59,36 @@
     </entry>
     <entry name="logoutConfirmation" type="Int">
         <default>1</default>
+    </entry>
+  </group>
+
+  <group name="Appearance">
+    <entry name="iconNewSession" type="String">
+        <default>system-switch-user</default>
+    </entry>
+    <entry name="iconLockScreen" type="String">
+        <default>system-lock-screen</default>
+    </entry>
+    <entry name="iconLogOut" type="String">
+        <default>system-log-out</default>
+    </entry>
+    <entry name="iconReboot" type="String">
+        <default>system-reboot</default>
+    </entry>
+    <entry name="iconShutDown" type="String">
+        <default>system-shutdown</default>
+    </entry>
+    <entry name="iconSuspend" type="String">
+        <default>system-suspend</default>
+    </entry>
+    <entry name="iconTurnOffDisplay" type="String">
+        <default>display</default>
+    </entry>
+    <entry name="iconSuspendThenHibernate" type="String">
+        <default>system-suspend-hibernate</default>
+    </entry>
+    <entry name="iconHibernate" type="String">
+        <default>system-hibernate</default>
     </entry>
   </group>
 
